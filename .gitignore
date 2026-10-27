@@ -1,0 +1,24 @@
+# Build output
+build/
+.gradle/
+*.idsig
+
+# This PC's SDK path
+local.properties
+
+# Signing keys: never commit (kept in ../signing/)
+*.keystore
+*.jks
+signing.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# License test server database
+tools/licenses.sqlite3
+
+# Built APKs: published as GitHub Release assets, not committed
+release/
+*.apk

@@ -1,0 +1,80 @@
+plugins {
+    id 'com.android.application' version '8.13.2'
+}
+
+android {
+    namespace 'com.donialink.pos'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.donialink.pos'
+        minSdk 21
+        targetSdk 34
+        versionCode 14
+        versionName '1.4'
+    }
+
+    // Sources stay in the folders the old build.ps1 used.
+    sourceSets {
+        main {
+            manifest.srcFile 'AndroidManifest.xml'
+            java.srcDirs = ['src']
+            res.srcDirs = ['res']
+            assets.srcDirs = ['assets']
+        }
+    }
+
+    // Release key lives OUTSIDE the repo: ../signing/signing.properties (or the folder in the
+    // DONIALINK_SIGNING environment variable). Same key as every earlier version, so updates
+    // install over them. Without it the release APK is signed with the debug key.
+    def signingDir = System.getenv('DONIALINK_SIGNING') ?: "${rootDir}/../signing"
+    def signingFile = file("${signingDir}/signing.properties")
+    signingConfigs {
+        release {
+            if (signingFile.exists()) {
+                def p = new Properties()
+                signingFile.withInputStream { p.load(it) }
+                storeFile file("${signingDir}/${p.storeFile}")
+                storePassword p.storePassword
+                keyAlias p.keyAlias
+                keyPassword p.keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingFile.exists() ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // The engine is big: one APK per processor type instead of one huge APK.
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'armeabi-v7a', 'arm64-v8a'
+            universalApk false
+        }
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    // Firefox 144: the last GeckoView that still runs on Android 5.0 (API 21).
+    implementation 'org.mozilla.geckoview:geckoview:144.0.20251027123126'
+}
