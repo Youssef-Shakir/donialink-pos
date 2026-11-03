@@ -3,6 +3,7 @@ import { session } from "@web/session";
 import { _t } from "@web/core/l10n/translation";
 import { ConnectionLostError, RPCError } from "@web/core/network/rpc";
 import { PosData } from "@point_of_sale/app/models/data_service";
+import { BarcodeParser } from "@barcodes/js/barcode_parser";
 
 /**
  * Keeps the POS data (pos.session/load_data) on the device and uses it when the server
@@ -133,6 +134,41 @@ patch(PosData.prototype, {
                 return acc;
             }
             throw error;
+        }
+    },
+});
+
+/**
+ * The barcode service reads the barcode nomenclature from the server while the POS starts and
+ * waits for it: offline that read fails and the POS never finishes starting. Keep the last
+ * nomenclature on the device and use it when the server can't be reached.
+ */
+function nomenclatureKey(id) {
+    return `donialink_pos_offline|${location.host}|${session.db}|nomenclature_${id}`;
+}
+
+patch(BarcodeParser, {
+    async fetchNomenclature(orm, id) {
+        try {
+            const nomenclature = await super.fetchNomenclature(orm, id);
+            try {
+                localStorage.setItem(nomenclatureKey(id), JSON.stringify(nomenclature));
+            } catch {
+                // storage full or blocked: offline start just won't have barcode rules
+            }
+            return nomenclature;
+        } catch (error) {
+            if (!(error instanceof ConnectionLostError)) {
+                throw error;
+            }
+            let saved = null;
+            try {
+                saved = JSON.parse(localStorage.getItem(nomenclatureKey(id)));
+            } catch {
+                // ignore: handled below
+            }
+            // Never saved yet: start without barcode rules rather than not at all.
+            return saved || { id, name: "", upc_ean_conv: "always", rules: [] };
         }
     },
 });
