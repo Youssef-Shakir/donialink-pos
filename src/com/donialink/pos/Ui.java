@@ -351,4 +351,32 @@ public class Ui {
         return Math.max(min, Math.min(max, v));
     }
 
+    private static android.app.AlertDialog unreachable;
+
+    /**
+     * The POS page couldn't load: no connection and no saved copy yet (the offline module saves
+     * one at the first start with internet). Shown once, however many loads fail.
+     */
+    public static void serverUnreachable(Activity a, String detail, final Runnable retry) {
+        if (a.isFinishing() || (unreachable != null && unreachable.isShowing())) return;
+        unreachable = new android.app.AlertDialog.Builder(a)
+                .setTitle("Can't reach the Odoo server")
+                .setMessage("Check the internet connection and try again.\n\n"
+                        + "To open the POS without internet, install the DoniaLink POS Offline module on Odoo "
+                        + "and open the POS once while online.\n\n(" + detail + ")")
+                .setCancelable(false)
+                .setPositiveButton("Try again", (d, w) -> retry.run())
+                .setNegativeButton("Close", null)
+                .show();
+    }
+
+    public static void offlineModuleMissing(Activity a) {
+        new android.app.AlertDialog.Builder(a)
+                .setTitle("Offline & sync")
+                .setMessage("Not available on this Odoo server yet. Install the DoniaLink POS Offline module "
+                        + "(donialink_pos_offline) on Odoo, then reload the POS.")
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
 }

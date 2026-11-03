@@ -38,6 +38,7 @@ import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.StorageController;
 import org.mozilla.geckoview.WebExtension;
+import org.mozilla.geckoview.WebRequestError;
 import org.mozilla.geckoview.WebResponse;
 
 import java.io.File;
@@ -313,6 +314,14 @@ public class GeckoPosActivity extends Activity {
             public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String uri) {
                 return null; // handled in onLoadRequest
             }
+
+            @Override
+            public GeckoResult<String> onLoadError(GeckoSession s, String uri, WebRequestError error) {
+                if (error.category == WebRequestError.ERROR_CATEGORY_NETWORK) {
+                    ui.post(() -> Ui.serverUnreachable(GeckoPosActivity.this, "error " + error.code, () -> loadPos(true)));
+                }
+                return null; // engine's own error page behind the dialog
+            }
         });
 
         session.setProgressDelegate(new GeckoSession.ProgressDelegate() {
@@ -489,7 +498,7 @@ public class GeckoPosActivity extends Activity {
     // ---------- menu ----------
 
     private void showMenu() {
-        String[] items = {"Printer settings", "Switch point of sale", "Open cash drawer", "Reload", "Log out", "Exit"};
+        String[] items = {"Printer settings", "Switch point of sale", "Open cash drawer", "Offline & sync", "Reload", "Log out", "Exit"};
         String name = prefs.configName();
         new AlertDialog.Builder(this)
                 .setTitle(name.isEmpty() ? "DoniaLink POS" : name)
@@ -497,11 +506,22 @@ public class GeckoPosActivity extends Activity {
                     if (which == 0) startActivity(new Intent(this, SettingsActivity.class));
                     else if (which == 1) openLogin(LoginActivity.STEP_POS);
                     else if (which == 2) Printer.get(this).openDrawer(error -> { if (error != null) printFailed(error); });
-                    else if (which == 3) session.reload();
-                    else if (which == 4) logout();
+                    else if (which == 3) openOfflinePanel();
+                    else if (which == 4) session.reload();
+                    else if (which == 5) logout();
                     else finish();
                 })
                 .show();
+    }
+
+    /** The panel of the donialink_pos_offline Odoo module, opened through the bridge extension. */
+    private void openOfflinePanel() {
+        JSONObject m = new JSONObject();
+        try {
+            m.put("cmd", "pageEvent");
+            m.put("name", "donialink:open");
+        } catch (Exception ignored) { }
+        sendExt(m).accept(ok -> { }, e -> ui.post(() -> Ui.offlineModuleMissing(this)));
     }
 
     private void logout() {

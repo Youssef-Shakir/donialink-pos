@@ -1,6 +1,22 @@
 // Talks to GeckoPosActivity over native messaging ("app").
 // {id, cmd: "setCookie", url, name, value} -> sets the Odoo session cookie in the engine.
+// {id, cmd: "pageEvent", name}             -> content.js fires that event on the POS page
+//                                             (fails if the page doesn't handle it).
 "use strict";
+
+const pages = new Set(); // content.js ports (the open POS page)
+const waiting = new Map(); // pageEvent id -> native port to answer
+
+browser.runtime.onConnect.addListener((p) => {
+  pages.add(p);
+  p.onMessage.addListener((m) => {
+    const port = waiting.get(m.id);
+    if (!port) return;
+    waiting.delete(m.id);
+    port.postMessage(m);
+  });
+  p.onDisconnect.addListener(() => pages.delete(p));
+});
 
 function connect() {
   const port = browser.runtime.connectNative("app");
@@ -16,6 +32,11 @@ function connect() {
           sameSite: "lax",
           expirationDate: Math.floor(Date.now() / 1000) + 7 * 24 * 3600,
         });
+      } else if (m.cmd === "pageEvent") {
+        if (pages.size === 0) throw new Error("POS page not open");
+        waiting.set(m.id, port);
+        for (const p of pages) p.postMessage(m);
+        return; // content.js answers
       }
       port.postMessage({ id: m.id, ok: true });
     } catch (e) {

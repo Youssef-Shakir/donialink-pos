@@ -1,9 +1,12 @@
 {
   "manifest_version": 2,
   "name": "DoniaLink POS bridge",
-  "version": "1.0",
-  "description": "Hands the Odoo login from the app's login screen to the built-in browser engine.",
+  "version": "1.1",
+  "description": "Hands the Odoo login from the app's login screen to the built-in browser engine, and app menu commands to the POS page.",
   "browser_specific_settings": { "gecko": { "id": "pos@donialink.com" } },
   "background": { "scripts": ["background.js"] },
+  "content_scripts": [
+    { "matches": ["http://*/pos/*", "https://*/pos/*"], "js": ["content.js"], "run_at": "document_idle" }
+  ],
   "permissions": ["nativeMessaging", "geckoViewAddons", "cookies", "<all_urls>"]
 }
