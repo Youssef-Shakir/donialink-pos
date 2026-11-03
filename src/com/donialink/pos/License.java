@@ -220,6 +220,7 @@ public class License {
         put(b, "device_name", Build.MANUFACTURER + " " + Build.MODEL);
         put(b, "android_version", Build.VERSION.RELEASE);
         put(b, "app_version", appVersion());
+        put(b, "app_edition", BuildConfig.APP_EDITION);
         put(b, "odoo_server", p.server());
         put(b, "odoo_db", p.db());
         put(b, "pos_name", p.configName());

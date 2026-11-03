@@ -1,5 +1,5 @@
 ﻿# Builds DoniaLink POS. Output: release\DoniaLinkPOS-arm64.apk (most devices) and
-# release\DoniaLinkPOS-armv7.apk (older 32-bit devices).
+# release\DoniaLinkPOS-armv7.apk (older 32-bit devices), plus the same two as DoniaLinkPOS-offline-*.apk.
 # Uses the portable JDK 17 and Android SDK in F:\dlbuild if they are there (see README.md).
 # The signing key is read from ..\signing\ (outside this repo): KEEP IT and back it up,
 # or future versions can't be installed over the current one.
@@ -18,8 +18,11 @@ $ErrorActionPreference = "Continue" # Gradle prints progress on stderr
 if ($LASTEXITCODE) { throw "gradle build failed" }
 $ErrorActionPreference = "Stop"
 
-$out = "$src\build\outputs\apk\release"
+# Two editions: online (DoniaLinkPOS-*.apk) and offline (DoniaLinkPOS-offline-*.apk).
+$out = "$src\build\outputs\apk"
 New-Item -ItemType Directory -Force "$src\release" | Out-Null
-Copy-Item "$out\donialink-pos-arm64-v8a-release.apk" "$src\release\DoniaLinkPOS-arm64.apk" -Force
-Copy-Item "$out\donialink-pos-armeabi-v7a-release.apk" "$src\release\DoniaLinkPOS-armv7.apk" -Force
+foreach ($e in @(@("online", "DoniaLinkPOS"), @("offline", "DoniaLinkPOS-offline"))) {
+    Copy-Item "$out\$($e[0])\release\donialink-pos-$($e[0])-arm64-v8a-release.apk" "$src\release\$($e[1])-arm64.apk" -Force
+    Copy-Item "$out\$($e[0])\release\donialink-pos-$($e[0])-armeabi-v7a-release.apk" "$src\release\$($e[1])-armv7.apk" -Force
+}
 Get-ChildItem "$src\release\*.apk" | ForEach-Object { "{0}  {1:N1} MB" -f $_.Name, ($_.Length / 1MB) }

@@ -10,7 +10,7 @@
 
     <application
         android:allowBackup="false"
-        android:label="DoniaLink POS"
+        android:label="${appLabel}"
         android:icon="@drawable/ic_launcher"
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"

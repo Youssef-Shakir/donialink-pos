@@ -38,6 +38,11 @@ Download the APKs from this repository's **Releases** page (they're too big to k
 | `DoniaLinkPOS-armv7.apk` | Older / 32-bit devices. Works on every ARM device. |
 | `DoniaLinkPOS-arm64.apk` | Newer 64-bit devices. |
 
+Each comes in two editions: **online** (`DoniaLinkPOS-*.apk`) and **offline**
+(`DoniaLinkPOS-offline-*.apk`, shown as "DoniaLink POS Offline"). Choose per client; both are the same
+app (same package and key), so one installs over the other and keeps its settings. The edition is
+sent to the platform as `app_edition`.
+
 On first start: enter the Odoo address, log in, choose the POS. Then open the ⚙ button (drag it
 anywhere) → **Printer settings** → choose USB or network, set the paper width and press **Test print**.
 

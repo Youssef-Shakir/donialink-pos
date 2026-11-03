@@ -14,6 +14,24 @@ android {
         versionName '1.4'
     }
 
+    // Two editions from the same code. Same applicationId and key, so either one installs over the
+    // other. The edition is sent to the platform as "app_edition" (and is part of app_version).
+    buildFeatures { buildConfig true }
+    flavorDimensions 'edition'
+    productFlavors {
+        online {
+            dimension 'edition'
+            buildConfigField 'String', 'APP_EDITION', '"online"'
+            manifestPlaceholders = [appLabel: 'DoniaLink POS']
+        }
+        offline {
+            dimension 'edition'
+            versionNameSuffix '-offline'
+            buildConfigField 'String', 'APP_EDITION', '"offline"'
+            manifestPlaceholders = [appLabel: 'DoniaLink POS Offline']
+        }
+    }
+
     // Sources stay in the folders the old build.ps1 used.
     sourceSets {
         main {

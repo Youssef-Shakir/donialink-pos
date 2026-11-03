@@ -49,7 +49,7 @@ unclear.
    - **Licenses**: create a code for a customer (name, phone, optional end date, note), and send it
      the same way; list with search; **Revoke**, **Unbind**, change end date; the code's device history (moves).
    - **Devices**: every device that checked in, with last seen, trial / licensed (and days left),
-     receipts printed, app version, Odoo server/db/POS; counters at the top: devices seen in the
+     receipts printed, app version and edition (online / offline), Odoo server/db/POS; counters at the top: devices seen in the
      last 24 h and 7 days (licensed vs trial), trials ending in the next 2 days.
    - Optional: notify me (however the platform notifies) when a new access request arrives.
 

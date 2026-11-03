@@ -40,20 +40,23 @@ def db():
         CREATE TABLE IF NOT EXISTS pos_license (
             key TEXT PRIMARY KEY, customer TEXT, phone TEXT, state TEXT DEFAULT 'active',
             expires_at INTEGER, device_id TEXT, device_name TEXT, android_version TEXT,
-            app_version TEXT, odoo_server TEXT, odoo_db TEXT, activated_at INTEGER,
+            app_version TEXT, app_edition TEXT, odoo_server TEXT, odoo_db TEXT, activated_at INTEGER,
             request_id TEXT, note TEXT);
         CREATE TABLE IF NOT EXISTS pos_access_request (
             id TEXT PRIMARY KEY, created_at INTEGER, device_id TEXT, name TEXT, phone TEXT,
-            shop_name TEXT, note TEXT, device_name TEXT, odoo_server TEXT, odoo_db TEXT,
+            shop_name TEXT, note TEXT, device_name TEXT, app_edition TEXT, odoo_server TEXT, odoo_db TEXT,
             status TEXT DEFAULT 'pending', message TEXT DEFAULT '', license_key TEXT, decided_at INTEGER);
         CREATE TABLE IF NOT EXISTS pos_device (
             device_id TEXT PRIMARY KEY, first_seen INTEGER, last_seen INTEGER, device_name TEXT,
-            android_version TEXT, app_version TEXT, odoo_server TEXT, odoo_db TEXT, pos_name TEXT,
+            android_version TEXT, app_version TEXT, app_edition TEXT, odoo_server TEXT, odoo_db TEXT, pos_name TEXT,
             licensed INTEGER, trial_ends_at INTEGER, receipts_total INTEGER DEFAULT 0,
             checks INTEGER DEFAULT 0);
         CREATE TABLE IF NOT EXISTS activation_log (
             at INTEGER, key TEXT, device_id TEXT, ip TEXT, result TEXT);
     """)
+    for table in ("pos_license", "pos_access_request", "pos_device"):  # databases made before app_edition
+        if "app_edition" not in [r["name"] for r in c.execute("PRAGMA table_info(%s)" % table)]:
+            c.execute("ALTER TABLE %s ADD COLUMN app_edition TEXT" % table)
     return c
 
 
@@ -81,11 +84,11 @@ def touch_device(c, b, now, receipts=0, licensed=None, trial_ends=None):
     else:
         first = row["first_seen"]
     c.execute("""UPDATE pos_device SET last_seen=?, device_name=?, android_version=?, app_version=?,
-                 odoo_server=?, odoo_db=?, pos_name=?, licensed=COALESCE(?, licensed),
+                 app_edition=?, odoo_server=?, odoo_db=?, pos_name=?, licensed=COALESCE(?, licensed),
                  trial_ends_at=COALESCE(?, trial_ends_at), receipts_total=receipts_total+?, checks=checks+1
                  WHERE device_id=?""",
-              (now, b.get("device_name"), b.get("android_version"), b.get("app_version"), b.get("odoo_server"),
-               b.get("odoo_db"), b.get("pos_name"), licensed, trial_ends, int(receipts or 0), device))
+              (now, b.get("device_name"), b.get("android_version"), b.get("app_version"), b.get("app_edition"),
+               b.get("odoo_server"), b.get("odoo_db"), b.get("pos_name"), licensed, trial_ends, int(receipts or 0), device))
     return first
 
 
@@ -107,9 +110,9 @@ def activate(b, ip):
                 # One device at a time, last one wins: the code moves here. The previous device
                 # learns at its next check (status "moved") and stops printing.
                 c.execute("""UPDATE pos_license SET device_id=?, device_name=?, android_version=?, app_version=?,
-                             odoo_server=?, odoo_db=?, activated_at=? WHERE key=?""",
+                             app_edition=?, odoo_server=?, odoo_db=?, activated_at=? WHERE key=?""",
                           (device, b.get("device_name"), b.get("android_version"), b.get("app_version"),
-                           b.get("odoo_server"), b.get("odoo_db"), now, key))
+                           b.get("app_edition"), b.get("odoo_server"), b.get("odoo_db"), now, key))
                 if row["device_id"]:
                     result["message"] = ""
                     c.execute("INSERT INTO activation_log VALUES (?,?,?,?,?)",
@@ -131,14 +134,14 @@ def access_request(b):
         old = c.execute("SELECT id FROM pos_access_request WHERE device_id=? AND status='pending'", (device,)).fetchone()
         if old:  # one open request per device: update it
             c.execute("""UPDATE pos_access_request SET name=?, phone=?, shop_name=COALESCE(NULLIF(?, ''), shop_name),
-                         note=COALESCE(NULLIF(?, ''), note) WHERE id=?""",
-                      (name, phone, b.get("shop_name"), b.get("note"), old["id"]))
+                         note=COALESCE(NULLIF(?, ''), note), app_edition=? WHERE id=?""",
+                      (name, phone, b.get("shop_name"), b.get("note"), b.get("app_edition"), old["id"]))
             return {"status": "pending", "request_id": old["id"], "message": ""}
         rid = "REQ-" + secrets.token_hex(4).upper()
         c.execute("""INSERT INTO pos_access_request (id, created_at, device_id, name, phone, shop_name, note,
-                     device_name, odoo_server, odoo_db) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                     device_name, app_edition, odoo_server, odoo_db) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
                   (rid, now, device, name, phone, b.get("shop_name"), b.get("note"), b.get("device_name"),
-                   b.get("odoo_server"), b.get("odoo_db")))
+                   b.get("app_edition"), b.get("odoo_server"), b.get("odoo_db")))
     return {"status": "pending", "request_id": rid, "message": ""}
 
 
@@ -245,9 +248,9 @@ def main():
     elif a.cmd == "requests":
         with db() as c:
             for r in c.execute("SELECT * FROM pos_access_request ORDER BY created_at DESC"):
-                print("%s  %-8s %s  %s  %s  %s  device=%s  odoo=%s/%s" % (
+                print("%s  %-8s %s  %s  %s  %s  device=%s  edition=%s  odoo=%s/%s" % (
                     r["id"], r["status"], fmt_time(r["created_at"]), r["name"], r["phone"], r["shop_name"] or "",
-                    r["device_name"], r["odoo_server"] or "-", r["odoo_db"] or "-"))
+                    r["device_name"], r["app_edition"] or "-", r["odoo_server"] or "-", r["odoo_db"] or "-"))
     elif a.cmd == "grant":
         with db() as c:
             r = c.execute("SELECT * FROM pos_access_request WHERE id=?", (a.request_id.upper(),)).fetchone()
@@ -258,8 +261,8 @@ def main():
             customer = r["shop_name"] or r["name"]
             # Bound to the requesting device right away: it activates at its next start.
             c.execute("""INSERT INTO pos_license (key, customer, phone, expires_at, device_id, device_name,
-                         odoo_server, odoo_db, activated_at, request_id) VALUES (?,?,?,?,?,?,?,?,?,?)""",
-                      (key, customer, r["phone"], expires, r["device_id"], r["device_name"], r["odoo_server"],
+                         app_edition, odoo_server, odoo_db, activated_at, request_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)""",
+                      (key, customer, r["phone"], expires, r["device_id"], r["device_name"], r["app_edition"], r["odoo_server"],
                        r["odoo_db"], now, r["id"]))
             c.execute("UPDATE pos_access_request SET status='granted', license_key=?, decided_at=? WHERE id=?",
                       (key, now, r["id"]))
@@ -292,9 +295,9 @@ def main():
             len(rows), len(day), sum(1 for r in day if r["licensed"]), sum(1 for r in day if not r["licensed"]), len(week)))
         for r in rows:
             state = "licensed" if r["licensed"] else ("trial until %s" % fmt_time(r["trial_ends_at"]))
-            print("%s  %-24s last=%s  %s  receipts=%d  app=%s  odoo=%s/%s" % (
+            print("%s  %-24s last=%s  %s  receipts=%d  app=%s (%s)  odoo=%s/%s" % (
                 r["device_id"], r["device_name"], fmt_time(r["last_seen"]), state, r["receipts_total"],
-                r["app_version"], r["odoo_server"] or "-", r["odoo_db"] or "-"))
+                r["app_version"], r["app_edition"] or "-", r["odoo_server"] or "-", r["odoo_db"] or "-"))
     elif a.cmd == "reset":
         with db() as c:
             c.execute("UPDATE pos_license SET device_id=NULL, activated_at=NULL WHERE key=?", (a.key.upper(),))

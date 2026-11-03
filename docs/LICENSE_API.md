@@ -58,7 +58,8 @@ keeps its last state).
 | `device_id` | `"9f3c2a71b0e84d12"` | Android ID. Same across app reinstalls; changes after a factory reset. **The device's identity.** |
 | `device_name` | `"SUNMI V2s"` | Manufacturer + model. |
 | `android_version` | `"7.1.2"` | |
-| `app_version` | `"1.2"` | |
+| `app_version` | `"1.4"` | The offline APK adds `-offline`, e.g. `"1.4-offline"`. |
+| `app_edition` | `"online"` | Which APK is installed: `online` or `offline`. |
 | `odoo_server` | `"https://shop.example.com"` | Empty until the user logs in to Odoo in the app. |
 | `odoo_db` | `"shop"` | |
 | `pos_name` | `"Main Bar"` | The Odoo point of sale opened on this device. |
@@ -164,15 +165,15 @@ Log every attempt (code, device, IP, result) and rate-limit per IP and device (e
 ## Data model
 
 **pos_license**: `key` (unique), `customer`, `phone`, `state` (active/revoked), `expires_at`, `device_id`
-(nullable), `device_name`, `android_version`, `app_version`, `odoo_server`, `odoo_db`, `activated_at`,
+(nullable), `device_name`, `android_version`, `app_version`, `app_edition`, `odoo_server`, `odoo_db`, `activated_at`,
 `request_id`, `note`.
 
 **pos_access_request**: `id` (`REQ-` + 8 hex), `created_at`, `device_id`, `name`, `phone`, `shop_name`,
-`note`, `device_name`, `odoo_server`, `odoo_db`, `status` (pending/granted/rejected), `message`,
+`note`, `device_name`, `app_edition`, `odoo_server`, `odoo_db`, `status` (pending/granted/rejected), `message`,
 `license_key`, `decided_at`.
 
 **pos_device**: `device_id` (primary key), `first_seen`, `last_seen`, `device_name`, `android_version`,
-`app_version`, `odoo_server`, `odoo_db`, `pos_name`, `licensed`, `trial_ends_at`, `receipts_total`, `checks`.
+`app_version`, `app_edition`, `odoo_server`, `odoo_db`, `pos_name`, `licensed`, `trial_ends_at`, `receipts_total`, `checks`.
 
 **activation_log**: `at`, `key`, `device_id`, `ip`, `result`.
 
