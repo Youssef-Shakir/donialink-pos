@@ -10,8 +10,8 @@ android {
         applicationId 'com.donialink.pos'
         minSdk 21
         targetSdk 34
-        versionCode 14
-        versionName '1.4'
+        versionCode 15
+        versionName '1.5'
     }
 
     // Two editions from the same code. Same applicationId and key, so either one installs over the

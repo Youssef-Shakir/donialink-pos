@@ -22,3 +22,6 @@ tools/licenses.sqlite3
 # Built APKs: published as GitHub Release assets, not committed
 release/
 *.apk
+
+# Python cache
+__pycache__/
