@@ -505,6 +505,30 @@ patch(PosStore.prototype, {
     },
 
     /**
+     * The start ends with deviceSync.readDataFromServer (open orders of other devices): offline
+     * it fails and the POS never finishes starting. Skip it then; it runs again when online.
+     * Patched on the instance: older 18.0 builds have no deviceSync.
+     */
+    async processServerData() {
+        const result = await super.processServerData(...arguments);
+        const deviceSync = this.deviceSync;
+        if (deviceSync?.readDataFromServer) {
+            const read = deviceSync.readDataFromServer.bind(deviceSync);
+            deviceSync.readDataFromServer = async (...args) => {
+                try {
+                    return await read(...args);
+                } catch (error) {
+                    if (error instanceof ConnectionLostError) {
+                        return;
+                    }
+                    throw error;
+                }
+            };
+        }
+        return result;
+    },
+
+    /**
      * Odoo calls this when an order is paid, one line before it sets state = "paid": save the
      * order to disk right after that line (microtask), not 200 ms later.
      */
@@ -551,6 +575,18 @@ patch(PosStore.prototype, {
     async processProductAttributesByProducts() {
         try {
             return await super.processProductAttributesByProducts(...arguments);
+        } catch (error) {
+            if (error instanceof ConnectionLostError) {
+                return;
+            }
+            throw error;
+        }
+    },
+
+    /** Offline start: pricelist items of products kept in IndexedDB load at the next online start. */
+    async _loadMissingPricelistItems() {
+        try {
+            return await super._loadMissingPricelistItems(...arguments);
         } catch (error) {
             if (error instanceof ConnectionLostError) {
                 return;
