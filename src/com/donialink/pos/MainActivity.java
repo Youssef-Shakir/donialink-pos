@@ -32,6 +32,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.URLUtil;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
@@ -70,6 +71,14 @@ public class MainActivity extends Activity {
             "      DoniaPrinter.printHtml(document.baseURI, document.documentElement.className, css, copy.outerHTML);\n" +
             "    } catch (e) { DoniaPrinter.log(String(e)); DoniaPrinter.systemPrint(); }\n" +
             "  };\n" +
+            "})();";
+
+    /** Opens the offline module's panel; false when the module isn't installed on the server. */
+    static final String OFFLINE_OPEN =
+            "(function () {\n" +
+            "  if (!document.documentElement.hasAttribute('data-dl-offline')) return false;\n" +
+            "  window.dispatchEvent(new Event('donialink:open'));\n" +
+            "  return true;\n" +
             "})();";
 
     private WebView web;
@@ -185,6 +194,15 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView v, String url) {
                 v.evaluateJavascript(PRINT_HOOK, null);
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError err) {
+                int c = err.getErrorCode(); // network failures only, not loads we stopped ourselves
+                boolean network = c == ERROR_HOST_LOOKUP || c == ERROR_CONNECT || c == ERROR_TIMEOUT || c == ERROR_IO;
+                if (req.isForMainFrame() && network) Ui.serverUnreachable(MainActivity.this, String.valueOf(err.getDescription()), new Runnable() {
+                    @Override public void run() { loadPos(); }
+                });
             }
         });
 
@@ -406,23 +424,37 @@ public class MainActivity extends Activity {
     }
 
     private void showMenu() {
-        String[] items = {"Printer settings", "Switch point of sale", "Open cash drawer", "Reload", "Log out", "Exit"};
+        // "Offline & sync" is only in the offline edition; the rest keep their numbers below.
+        String[] items = Ui.OFFLINE_EDITION
+                ? new String[] {"Printer settings", "Switch point of sale", "Open cash drawer", "Offline & sync", "Reload", "Log out", "Exit"}
+                : new String[] {"Printer settings", "Switch point of sale", "Open cash drawer", "Reload", "Log out", "Exit"};
         String name = prefs.configName();
         new AlertDialog.Builder(this)
                 .setTitle(name.isEmpty() ? "DoniaLink POS" : name)
                 .setItems(items, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
+                        if (!Ui.OFFLINE_EDITION && which >= 3) which++;
                         if (which == 0) openSettings();
                         else if (which == 1) openLogin(LoginActivity.STEP_POS);
                         else if (which == 2) Printer.get(MainActivity.this).openDrawer(new Printer.Callback() {
                             @Override public void done(String error) { if (error != null) printFailed(error); }
                         });
-                        else if (which == 3) web.reload();
-                        else if (which == 4) logout();
+                        else if (which == 3) openOfflinePanel();
+                        else if (which == 4) web.reload();
+                        else if (which == 5) logout();
                         else finish();
                     }
                 })
                 .show();
+    }
+
+    /** The panel of the donialink_pos_offline Odoo module (server status, sync, refresh data). */
+    private void openOfflinePanel() {
+        web.evaluateJavascript(OFFLINE_OPEN, new ValueCallback<String>() {
+            @Override public void onReceiveValue(String ok) {
+                if (!"true".equals(ok)) Ui.offlineModuleMissing(MainActivity.this);
+            }
+        });
     }
 
     private void logout() {

@@ -23,5 +23,6 @@ tools/licenses.sqlite3
 release/
 *.apk
 
-# Python cache
+# Python
 __pycache__/
+*.pyc

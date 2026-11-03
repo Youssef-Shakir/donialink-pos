@@ -20,6 +20,11 @@ By Yousif Shakir · [donialink.com](https://donialink.com)
 - **Built-in browser engine:** GeckoView 144 (Firefox), the last version that runs on Android 5.0+.
   Used automatically when the device's system WebView is older than Chrome 110; can be chosen in
   settings. On newer devices the system WebView is used.
+- **Offline POS** (with the `donialink_pos_offline` Odoo module, [odoo/donialink_pos_offline](odoo/donialink_pos_offline/README.md)):
+  the POS opens and sells without internet and sends the orders when the server answers again.
+  ⚙ → **Offline & sync** shows the server status and waiting orders, with Sync now / Refresh data.
+  Offline Mode is a setting per point of sale. Paid orders survive power cuts; the register
+  only closes with internet and every order sent. Needs HTTPS on the Odoo server.
 - Camera (barcode scanning), file uploads, downloads, select lists and date pickers in the POS.
 - DoniaLink brand look (IBM Plex Sans Arabic and Readex Pro fonts).
 - **License:** 7-day free trial with a "Yousif Shakir · donialink.com" footer on every receipt;
@@ -88,6 +93,7 @@ assets/                         fonts, built-in web extension (assets/ext)
 docs/LICENSE_API.md             license API the platform must provide
 docs/PLATFORM_PROMPT.md         brief for building the platform side
 tools/license_test_server.py    reference license server for testing
+odoo/donialink_pos_offline/      Odoo 18 module: offline POS start, status check and sync
 release/                        built APKs (not in git; attached to GitHub Releases)
 ```
 

@@ -73,11 +73,12 @@ android {
     }
 
     // The engine is big: one APK per processor type instead of one huge APK.
+    // x86_64 is only for the Android emulator on a PC (tools/emulator.ps1).
     splits {
         abi {
             enable true
             reset()
-            include 'armeabi-v7a', 'arm64-v8a'
+            include 'armeabi-v7a', 'arm64-v8a', 'x86_64'
             universalApk false
         }
     }
